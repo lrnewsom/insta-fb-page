@@ -27,6 +27,47 @@ Deferred to after the first real quarter: findings 8–15 (misleading "queue emp
 `INSERT OR IGNORE` discarding caption edits, swallowed `git pull` errors, per-quarter `seq`
 collisions).
 
+## Phase 0b — Carried over from the three agent reviews
+
+Already applied: licence enforcement, the hook-is-not-the-quote guard, corrected notice
+wording, ADR-0003's premise, the seed content's provenance, and the treatment pipeline
+(aspect ratio, scan border, normalisation, flat paper).
+
+Still outstanding:
+
+**Design — before the first live post.** Box widths to `[150, y, 780, h]`: type currently runs
+to within 10px of the edge, and Instagram's 3:4 grid crop keeps only x 135–945, so a long hook
+would silently lose its first and last characters. Hook to `max_size` 116 with `h: 480` — the
+text card is ~88% empty at feed scale and loses badly to the landscape tile beside it. Ink-centred
+`draw_block` (the block drifts ~20px down the carousel, worst on slide 1, the one that must look
+deliberate). Split slide 5 into author / work / handle at fixed sizes, so the signature card stops
+resizing itself post to post. Add `EBGaramond-Italic.ttf` for book titles. Composite the mark on
+slide 5 only — on every slide it reads as a watermark, which is repost-account grammar. Fix
+`logo.svg`'s `translate(-8, 21)` to `translate(0, 21)`: it centres the ripple bounding box rather
+than the cross's axis, putting the stroke 3.6% left of centre in a circular avatar crop.
+
+**Legal — ordered by real risk to the account.**
+1. **USPTO clearance search on "Still Waters"** — the only time-sensitive item in any of the
+   three reviews. Meta's trademark channel is separate from its copyright channel and can seize
+   a handle outright. Renaming at 50 followers is free; at 50,000 it is fatal. Do it before the
+   handle accumulates anything.
+2. **Email EPM for permission to quote Randy Alcorn.** One email converts the largest
+   living-author exposure into a documented licence. Highest return on effort in the audit.
+3. Rewrite the 1–3 sentence rule as a **house ceiling, not a safe harbour.** There is no de
+   minimis threshold in US copyright, and selecting the most quotable line in a book is the
+   qualitative aggravator, not a mitigation. Require original commentary to exceed the quote in
+   length for in-copyright authors.
+4. Add an **Instagram ToS section and a four-line takedown runbook.** Two omissions the
+   document's own thesis demands: posting warrants you hold rights you can sub-license to Meta,
+   which is a separate basis for action from DMCA with no counter-notice process at all; and a
+   valid §512(g) counter-notice requires your real name and address, so a wrongful takedown
+   against a *faceless* page is effectively unappealable without deanonymising. Price that in
+   before relying on "we can just counter-notice".
+5. `background_source` field on each entry, and a no-identifiable-faces rule for backgrounds —
+   publicity rights are a claim from the depicted person, which no copyright control touches.
+
+**Code — from the backend review, unchanged.** See Phase 0.
+
 ## Phase 1 — Credentials (blocking, human-only, start now)
 
 ```bash
@@ -41,8 +82,11 @@ Agent: **DevOps Automator** for the systemd unit, the `EnvironmentFile` wiring, 
 
 ## Phase 2 — First quarter of content (the actual work)
 
-1. **Settle the seed quotes.** Two entries are in `content/2026-q4.yaml` unverified against a
-   real edition. Agent: **Historian**.
+1. ~~Settle the seed quotes.~~ Done — verified against the CCEL/Goold Owen and the Yale WJE
+   Edwards. Both locators held; the Owen `text`, its `verified_by`, and two overclaimed dates
+   did not. Note for future quarters: the Historian could not reach EEBO or archive.org, so
+   "verified" here means a digital transcription of a named print edition, not a physical
+   collation.
 2. **Pick the quarter's theme.** Currently "Mortification & the shortness of life". A theme is
    what makes research tractable and the page coherent — don't skip it.
 3. **Build the background library.** `fetch_met.py` for CC0 paintings, `treat.py --paper
