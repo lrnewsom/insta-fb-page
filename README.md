@@ -21,30 +21,35 @@ server:  git pull ──> Telegram ask ──approve──> Graph API ──> In
 pip install -r requirements.txt
 ```
 
-### 1. Meta plumbing — start here, it has the longest lead time
-
-1. Convert the Instagram account to **Professional**, and link it to a **Facebook Page**.
-2. In Meta Business Suite, turn on **crossposting** from Instagram to the Page. This is all
-   Facebook needs — there is no Facebook code in this repo.
-3. Create a Meta developer app and request **`instagram_business_content_publish`**.
-4. Get a long-lived access token and note the IG user id.
-
-### 2. GitHub Pages
-
-Enable Pages on this repo. Meta will not accept a file upload — you hand it a public
-`image_url` and Meta's servers fetch it, so `out/` has to be reachable over HTTPS.
-
-Verify before the first live post; a 404 here is a silent publish failure.
-
-### 3. Environment
+### Run the setup wizard
 
 ```bash
-export PAGES_BASE_URL=https://<user>.github.io/<repo>
-export IG_USER_ID=...
-export IG_ACCESS_TOKEN=...
-export TELEGRAM_BOT_TOKEN=...   # from @BotFather
-export TELEGRAM_CHAT_ID=...     # your own chat id
+./scripts/setup.sh
 ```
+
+Ten stages, all of them things only a human can do — clicking through the Meta, Telegram,
+GitHub and GCP dashboards. It opens each URL, tells you what to click, and writes every
+captured value into `.env`. Stop with Ctrl-C and re-run any time; it keeps what it already saved.
+
+It covers, in order:
+
+1. Instagram → Professional, linked to a Facebook Page
+2. Meta Business Suite → enable IG-to-Facebook crossposting *(the entire Facebook integration — there is no Facebook code in this repo)*
+3. Create the Meta app → `META_APP_ID`, `META_APP_SECRET`
+4. Graph API Explorer → short-lived user token, with `instagram_content_publish`
+5. Exchange it for a 60-day long-lived token *(automatic)*
+6. Derive the **Page** token and the Instagram user id *(automatic)* → `IG_ACCESS_TOKEN`, `IG_USER_ID`
+7. BotFather → `TELEGRAM_BOT_TOKEN`
+8. Read your chat id from `getUpdates` *(automatic)* → `TELEGRAM_CHAT_ID`
+9. Create the repo, enable Pages, and verify a slide returns 200 → `PAGES_BASE_URL`
+10. Create the always-free GCP `e2-micro`
+
+Stage 6 is the one that matters operationally. A Page access token derived from a long-lived
+user token reports `expires_at: 0` and **does not expire**. Stopping at the 60-day user token
+would mean re-running this every two months to keep the poster alive.
+
+Stage 9 verifies Pages actually serves a slide, because Meta fetches `image_url` rather than
+accepting an upload — a 404 there is a silent publish failure.
 
 ## Studio workflow (quarterly)
 
