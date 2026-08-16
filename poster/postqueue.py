@@ -8,11 +8,14 @@ from __future__ import annotations
 
 import sqlite3
 import subprocess
+import sys
 from pathlib import Path
 
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+import licence  # noqa: E402  — same rules the studio renders under
 DB = ROOT / "queue.db"
 TYPES = ("text", "landscape")
 
@@ -37,6 +40,18 @@ def sync_content(conn: sqlite3.Connection, root: Path = ROOT, pull: bool = True)
         subprocess.run(["git", "pull", "--ff-only"], cwd=root, check=False, capture_output=True)
     for path in sorted((root / "content").glob("*.yaml")):
         for i, entry in enumerate(yaml.safe_load(path.read_text()) or []):
+            # The studio skips posts it could not render, but leaves them in the YAML.
+            # Without this gate one of those enters the queue with no slides, its
+            # send fails forever, and its whole card type is blocked behind it.
+            if not (root / "out" / f"{entry['id']}-5.png").exists():
+                continue
+            # Captions are read straight from YAML here, so a caption edited after
+            # rendering would otherwise ship without its required copyright notice.
+            try:
+                licence.check(entry)
+            except licence.LicenceError as exc:
+                print(f"REFUSING to queue {exc}", file=sys.stderr)
+                continue
             conn.execute(
                 "INSERT OR IGNORE INTO posts (id, card_type, caption, seq) VALUES (?,?,?,?)",
                 (entry["id"], entry["card_type"], entry["caption"], i),

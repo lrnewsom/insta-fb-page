@@ -10,9 +10,11 @@ import sys
 from pathlib import Path
 
 import yaml
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+import licence  # noqa: E402  — repo-root module, shared with the poster
 FONTS = ROOT / "assets" / "fonts"
 TEMPLATES = ROOT / "assets" / "templates"
 BACKGROUNDS = ROOT / "assets" / "backgrounds"
@@ -46,6 +48,16 @@ def validate(entry: dict) -> dict:
     ]
     if missing:
         raise ProvenanceError(f"{entry.get('id', '<no id>')}: missing {', '.join(missing)}")
+
+    # A hook that is just the quote re-punctuated is a reworded quote wearing the
+    # costume of written copy — the one thing this page promises never to do.
+    flat = lambda s: "".join(c for c in s.lower() if c.isalnum())
+    if flat(entry["hook"]) == flat(entry["quote"]["text"]):
+        raise ProvenanceError(
+            f"{entry['id']}: hook is the quote verbatim — write a hook, don't re-punctuate"
+        )
+
+    licence.check(entry)
     return entry
 
 
@@ -120,7 +132,12 @@ def slide_text(entry: dict, name: str) -> str:
 def render_post(entry: dict, outdir: Path = OUT) -> list[Path]:
     validate(entry)
     tpl = json.loads((TEMPLATES / f"{entry['card_type']}.json").read_text())
-    bg = Image.open(BACKGROUNDS / entry["background"]).convert("RGB").resize(tuple(tpl["size"]))
+    # treat.py has already fitted backgrounds to SIZE without distortion. Re-resizing
+    # here would squash any that is not square, so only pad/centre-crop if needed.
+    bg = ImageOps.fit(
+        Image.open(BACKGROUNDS / entry["background"]).convert("RGB"),
+        tuple(tpl["size"]), Image.LANCZOS,
+    )
     outdir.mkdir(parents=True, exist_ok=True)
     paths = []
     for i, name in enumerate(SLIDES, start=1):
@@ -153,7 +170,7 @@ def main() -> int:
     for entry in entries:
         try:
             paths = render_post(entry, args.out)
-        except (ProvenanceError, FitError) as exc:
+        except (ProvenanceError, FitError, licence.LicenceError) as exc:
             print(f"SKIP {exc}", file=sys.stderr)
             failed += 1
             continue

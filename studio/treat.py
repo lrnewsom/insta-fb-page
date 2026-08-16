@@ -24,9 +24,11 @@ PAPER = "#F8FCFC"
 
 def paper(seed: int = 0) -> Image.Image:
     """Off-white card stock. Text-card backgrounds: nothing competes with the type."""
-    base = Image.new("RGB", SIZE, PAPER)
-    grain = Image.effect_noise(SIZE, 12).convert("RGB")
-    return Image.blend(base, grain, 0.06)
+    # Flat, deliberately. The old 6% noise blend measured under one 8-bit level —
+    # invisible as texture, but it pushed each card to ~740KB and sub-level noise over
+    # a large flat field is what JPEG encoders turn into visible blotching. It also
+    # shifted the card off #F8FCFC, drifting from the Still Waters site's own white.
+    return Image.new("RGB", SIZE, PAPER)
 
 
 def gradient(seed: int = 0) -> Image.Image:
@@ -37,13 +39,27 @@ def gradient(seed: int = 0) -> Image.Image:
     return ImageOps.colorize(ramp, black=DEEP, white=AQUA)
 
 
-def treat(img: Image.Image, darken: float = 0.55, blur: float = 3.0) -> Image.Image:
-    """Desaturate -> duotone into the Still Waters ramp -> darken -> blur.
+def treat(img: Image.Image, darken: float = 0.58, blur: float = 3.0) -> Image.Image:
+    """Normalise -> duotone into the Still Waters ramp -> darken -> blur.
 
     Darken and blur exist so light type holds contrast over a busy painting. Turning
     them down is how a background stops being a background.
+
+    `autocontrast` is the load-bearing step and the easy one to omit: without it a dark
+    nocturne never reaches the aqua end of the ramp, so it lands in a different
+    luminance band from a bright photograph — the opposite of the coherence this
+    function exists to create. It is also why darken can sit at 0.58 rather than 0.55
+    and still leave the painting visible.
+
+    `fit` rather than `resize`: a plain resize squashes any non-square source, and a
+    distorted painting is the most obvious "made in a hurry" tell there is. The small
+    crop first removes museum scan margins, which the blur would otherwise smear into
+    a dark frame around every slide.
     """
-    gray = ImageOps.grayscale(img.convert("RGB").resize(SIZE))
+    img = img.convert("RGB")
+    img = ImageOps.crop(img, int(min(img.size) * 0.02))
+    img = ImageOps.fit(img, SIZE, Image.LANCZOS, centering=(0.5, 0.42))
+    gray = ImageOps.autocontrast(ImageOps.grayscale(img), cutoff=2)
     duo = ImageOps.colorize(gray, black=DEEP, white=AQUA)
     duo = ImageEnhance.Brightness(duo).enhance(darken)
     return duo.filter(ImageFilter.GaussianBlur(blur))

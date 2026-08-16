@@ -23,6 +23,7 @@ from render import (
     validate,
     wrap,
 )
+import licence  # after render, which puts the repo root on sys.path
 
 ENTRY = load_quarter(CONTENT / "2026-q4.yaml")[0]
 SPEC = json.loads((TEMPLATES / "text.json").read_text())["slides"]["quote"]
@@ -78,6 +79,46 @@ def test_wrap_respects_width_and_hard_breaks():
     lines = wrap("alpha beta gamma delta\nsecond paragraph here", font, 300)
     assert all(font.getlength(ln) <= 300 for ln in lines)
     assert "second paragraph here" in " ".join(lines)
+
+
+def test_disallowed_translation_is_refused():
+    """LEGAL.md bans ESV and NIV. Before licence.py, both rendered without complaint."""
+    for bad in ("ESV", "NIV", "MSG"):
+        entry = copy.deepcopy(ENTRY)
+        entry["scripture"]["translation"] = bad
+        try:
+            validate(entry)
+        except licence.LicenceError as exc:
+            assert bad in str(exc)
+        else:
+            raise AssertionError(f"{bad} rendered despite being disallowed")
+
+
+def test_csb_without_its_notice_is_refused():
+    """The caption is where the notice must appear, so the caption is what we check."""
+    entry = copy.deepcopy(ENTRY)
+    entry["scripture"]["translation"] = "CSB"
+    try:
+        validate(entry)
+    except licence.LicenceError as exc:
+        assert "notice" in str(exc)
+    else:
+        raise AssertionError("a CSB card rendered with no copyright notice in its caption")
+
+    entry["caption"] += "\n\n" + licence.NOTICES["CSB"]
+    validate(entry)  # with the notice present it must pass
+
+
+def test_hook_may_not_be_the_quote_repunctuated():
+    """A reworded quote presented as written copy is the one promise this page makes."""
+    entry = copy.deepcopy(ENTRY)
+    entry["hook"] = entry["quote"]["text"].upper().replace(";", ",") + "!"
+    try:
+        validate(entry)
+    except ProvenanceError as exc:
+        assert "hook is the quote" in str(exc)
+    else:
+        raise AssertionError("a hook that was just the quote re-punctuated was accepted")
 
 
 def test_render_produces_five_square_slides():
