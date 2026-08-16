@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.env
+
+# server-side state, never shared between machines
+queue.db
+
+# raw downloads before treat.py — only the treated PNGs belong in the repo
+assets/backgrounds/_raw/
+
+# NOTE: out/ is deliberately NOT ignored. GitHub Pages serves those PNGs, and
+# Meta fetches them by URL at publish time. Ignoring out/ breaks publishing.

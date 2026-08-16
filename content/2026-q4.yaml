@@ -1,0 +1,65 @@
+# Quarter theme: Mortification & the shortness of life
+#
+# RULES (enforced by studio/render.py:validate — a card missing any field will not draw)
+#   - `text` is VERBATIM. Never reworded, never model-generated. Copy it from the source.
+#   - `verified_by` records where it was actually found. "A model said so" is not a source.
+#     A quote traceable only to a quote-aggregator site does not go in this file.
+#   - `hook`, `application` and `caption` ARE written by you/the agent. That is the split.
+#   - `card_type` alternates text/landscape to hold the checkerboard grid. See docs/CIRCLE-BACK.md.
+#   - See docs/LEGAL.md before adding anything by a living or 20th-century author.
+#
+# The two entries below are SEED DATA to exercise the pipeline. Both are public-domain
+# and well attested, but confirm the locators against a real edition before the first
+# live post — that human check is the point of the whole schema.
+
+- id: 2026q4-001
+  card_type: text
+  background: paper-00.png
+  hook: "Be killing sin, or it will be killing you."
+  quote:
+    text: "Be killing sin or it will be killing you."
+    author: "John Owen"
+    work: "The Mortification of Sin in Believers"
+    locator: "ch. 2 (1656)"
+    verified_by: "Owen, Works vol. VI (Goold ed.); the line closes the ch. 2 argument on Rom. 8:13"
+  scripture:
+    ref: "Romans 8:13"
+    text: "For if ye live after the flesh, ye shall die: but if ye through the Spirit do mortify the deeds of the body, ye shall live."
+    translation: KJV
+  application: "There is no truce. The sin you are not fighting today is not dormant — it is advancing."
+  caption: |
+    John Owen wrote this in 1656, and it has not softened with age.
+
+    Owen's point in The Mortification of Sin is that there is no neutral ground.
+    Sin is never merely present; it is always working. To stop fighting is not to
+    reach a stalemate — it is to lose ground you will have to take again.
+
+    — John Owen, The Mortification of Sin in Believers, ch. 2
+
+    Scripture: Romans 8:13, KJV (public domain).
+
+- id: 2026q4-002
+  card_type: landscape
+  background: gradient-00.png
+  hook: "Never do what you would fear to do in your last hour."
+  quote:
+    text: "Resolved, never to do anything, which I should be afraid to do, if it were the last hour of my life."
+    author: "Jonathan Edwards"
+    work: "Resolutions"
+    locator: "Resolution 7 (1722)"
+    verified_by: "Edwards, Resolutions, no. 7; Works of Jonathan Edwards vol. 16 (Yale ed.)"
+  scripture:
+    ref: "Psalm 90:12"
+    text: "So teach us to number our days, that we may apply our hearts unto wisdom."
+    translation: KJV
+  application: "Edwards was nineteen when he wrote this. The test is not morbid — it is clarifying."
+  caption: |
+    Jonathan Edwards was nineteen years old when he wrote this down.
+
+    It is a strange test until you try it. Most of what we talk ourselves into
+    does not survive the question. Edwards was not being morbid — he was looking
+    for a way to see clearly today, not only at the end.
+
+    — Jonathan Edwards, Resolutions, no. 7 (1722)
+
+    Scripture: Psalm 90:12, KJV (public domain).

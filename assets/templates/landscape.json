@@ -1,0 +1,36 @@
+{
+  "_comment": "Treated landscape/painting behind light type. The 'stop the scroll' half of the checkerboard. Backgrounds must go through treat.py first or the type will not hold contrast.",
+  "size": [1080, 1080],
+  "slides": {
+    "hook": {
+      "box": [110, 340, 860, 400],
+      "font": "EBGaramond", "weight": "SemiBold",
+      "max_size": 96, "min_size": 52, "leading": 1.2,
+      "align": "center", "color": "#F8FCFC"
+    },
+    "quote": {
+      "box": [110, 200, 860, 680],
+      "font": "EBGaramond", "weight": "Regular",
+      "max_size": 72, "min_size": 34, "leading": 1.35,
+      "align": "center", "color": "#F8FCFC"
+    },
+    "scripture": {
+      "box": [110, 220, 860, 640],
+      "font": "EBGaramond", "weight": "Regular",
+      "max_size": 64, "min_size": 32, "leading": 1.35,
+      "align": "center", "color": "#E8F6F7"
+    },
+    "application": {
+      "box": [110, 300, 860, 480],
+      "font": "Inter", "weight": "Regular",
+      "max_size": 58, "min_size": 32, "leading": 1.4,
+      "align": "center", "color": "#F8FCFC"
+    },
+    "attribution": {
+      "box": [110, 340, 860, 400],
+      "font": "Inter", "weight": "SemiBold",
+      "max_size": 52, "min_size": 28, "leading": 1.5,
+      "align": "center", "color": "#9AD1D4"
+    }
+  }
+}

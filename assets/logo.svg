@@ -1,0 +1,15 @@
+<!-- Still Waters mark, re-framed square for the Instagram avatar.
+     Source: repos/docker-dev-env/Still Waters/frontend/public/logo.svg (220x160).
+     Paths are unchanged; the group is translated to centre them in a 220x220 box.
+     Export to PNG at 1080x1080 once (any browser, or Canva) -> assets/avatar.png. -->
+<svg width="220" height="220" viewBox="0 0 220 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="220" height="220" fill="#F8FCFC"/>
+  <g transform="translate(-8, 21)">
+    <path d="M110 24V111" stroke="#04395E" stroke-width="7" stroke-linecap="round"/>
+    <path d="M82 57H138" stroke="#04395E" stroke-width="7" stroke-linecap="round"/>
+    <path d="M30 112C56 116 72 100 101 110C113 114 123 114 135 110C164 100 180 116 206 112" stroke="#04395E" stroke-width="4" stroke-linecap="round"/>
+    <path d="M55 126C82 131 100 120 126 125C140 128 155 129 177 124" stroke="#04395E" stroke-width="4" stroke-linecap="round"/>
+    <path d="M78 139C96 143 122 143 142 139" stroke="#04395E" stroke-width="4" stroke-linecap="round"/>
+    <path d="M96 151C105 154 116 154 124 151" stroke="#04395E" stroke-width="4" stroke-linecap="round"/>
+  </g>
+</svg>

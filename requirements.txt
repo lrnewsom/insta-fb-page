@@ -1,0 +1,7 @@
+# studio (laptop) — rendering and sourcing
+Pillow>=11
+PyYAML>=6
+requests>=2.31
+
+# poster (server) — approval loop and publishing
+python-telegram-bot[job-queue]>=21
