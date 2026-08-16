@@ -51,6 +51,17 @@ would mean re-running this every two months to keep the poster alive.
 Stage 9 verifies Pages actually serves a slide, because Meta fetches `image_url` rather than
 accepting an upload — a 404 there is a silent publish failure.
 
+### Loading the credentials
+
+The wizard writes `.env`, but **nothing loads it automatically** — there is no `python-dotenv`
+here. Every command below that touches Meta or Telegram needs the values in the environment:
+
+```bash
+set -a; source .env; set +a
+```
+
+On the VM, give the systemd unit `EnvironmentFile=/path/to/insta-fb-page/.env` instead.
+
 ## Studio workflow (quarterly)
 
 ```bash
@@ -69,6 +80,7 @@ refuses to draw a card missing provenance — that is deliberate, and it is the 
 ## Poster (on the VM)
 
 ```bash
+set -a; source .env; set +a
 python3 poster/bot.py
 ```
 
@@ -84,6 +96,7 @@ Recommended host: GCP `e2-micro` in `us-central1` (Always Free, 24/7). Run it un
 python3 studio/test_render.py     # provenance enforcement + text autofit/overflow
 python3 poster/test_postqueue.py  # checkerboard parity across rejections and skips
 python3 poster/publish.py 2026q4-001 --dry-run   # prints Graph API payloads, calls nothing
+#   (the dry run needs no credentials; a real publish needs `source .env` first)
 ```
 
 Before the first live post, run the whole flow against a **throwaway** Instagram Professional

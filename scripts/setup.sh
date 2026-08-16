@@ -186,6 +186,10 @@ finish() {
 
 TOTAL_STAGES=10
 
+# Everything below is repo-root relative — .env must land where the poster reads
+# it, not wherever the wizard happened to be launched from.
+cd "$(dirname "$0")/.."
+
 # json_get — pull a nested value out of JSON on stdin. Uses python3 rather than
 # jq because this project already requires python3 and jq is often absent.
 json_get() {
@@ -274,17 +278,41 @@ say "Deriving a PAGE token from the long-lived user token."
 note "This is the important bit: a Page token derived this way reports expires_at 0"
 note "and does not expire. Stopping at the 60 day user token would mean re-running"
 note "this wizard every two months to keep the poster alive."
+# Ask for instagram_business_account up front and pick the Page that actually has
+# one. Taking data[0] blindly breaks for anyone administering more than one Page,
+# which is common — Meta creates them automatically.
 PAGES_JSON=$(curl -sG "https://graph.facebook.com/v21.0/me/accounts" \
-  --data-urlencode "access_token=$LONG_TOKEN")
-PAGE_ID=$(printf '%s' "$PAGES_JSON" | json_get data 0 id) || true
-PAGE_TOKEN=$(printf '%s' "$PAGES_JSON" | json_get data 0 access_token) || true
-need "$PAGE_ID" "Facebook Page id (did you approve the Page in the popup?)"
-need "$PAGE_TOKEN" "Page access token"
+  --data-urlencode "fields=id,name,access_token,instagram_business_account" \
+  --data-urlencode "access_token=$LONG_TOKEN") || true
+need "$PAGES_JSON" "the list of your Facebook Pages (network problem?)"
 
-IG_USER_ID=$(curl -sG "https://graph.facebook.com/v21.0/$PAGE_ID" \
-  --data-urlencode "fields=instagram_business_account" \
-  --data-urlencode "access_token=$PAGE_TOKEN" | json_get instagram_business_account id) || true
-need "$IG_USER_ID" "Instagram business account id (is the Page linked to Instagram?)"
+LINKED=$(printf '%s' "$PAGES_JSON" | python3 -c '
+import sys, json
+pages = json.load(sys.stdin).get("data", [])
+for p in pages:
+    ig = p.get("instagram_business_account")
+    if ig:
+        print("\t".join([p["id"], p["access_token"], ig["id"], p.get("name", "")]))
+        sys.exit(0)
+seen = ", ".join(p.get("name", p["id"]) for p in pages) or "none"
+sys.stderr.write("pages seen, none Instagram-linked: %s\n" % seen)
+sys.exit(1)
+') || true
+
+if [[ -z "$LINKED" ]]; then
+  warn "none of your Pages has an Instagram business account attached."
+  warn "Check stage 1 (is the Page linked to Instagram?) and that you approved"
+  warn "both the Page and the Instagram account in the Explorer popup."
+  exit 1
+fi
+
+PAGE_ID=$(printf '%s' "$LINKED" | cut -f1)
+PAGE_TOKEN=$(printf '%s' "$LINKED" | cut -f2)
+IG_USER_ID=$(printf '%s' "$LINKED" | cut -f3)
+PAGE_NAME=$(printf '%s' "$LINKED" | cut -f4)
+need "$PAGE_TOKEN" "Page access token"
+need "$IG_USER_ID" "Instagram business account id"
+say "Using Page: ${PAGE_NAME:-$PAGE_ID}"
 
 write_env IG_USER_ID "$IG_USER_ID"
 write_env IG_ACCESS_TOKEN "$PAGE_TOKEN"
@@ -305,13 +333,26 @@ stage "Telegram — your chat id"
 say "The bot can only message you after you message it first."
 step "Open your new bot in Telegram and send it any message (e.g. 'hi')."
 pause "Sent it? Press Enter and I'll read the chat id."
-TELEGRAM_CHAT_ID=$(curl -s "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/getUpdates" \
-  | json_get result 0 message chat id) || true
+
+# Scan every update rather than assuming result[0] is a message. Tapping START on
+# a fresh bot delivers my_chat_member first, which has no "message" key at all.
+read_chat_id() {
+  curl -s "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/getUpdates" | python3 -c '
+import sys, json
+for u in json.load(sys.stdin).get("result", []):
+    for key in ("message", "edited_message", "my_chat_member", "channel_post"):
+        chat = u.get(key, {}).get("chat")
+        if chat:
+            print(chat["id"]); sys.exit(0)
+sys.exit(1)
+' 2>/dev/null
+}
+
+TELEGRAM_CHAT_ID=$(read_chat_id) || true
 if [[ -z "$TELEGRAM_CHAT_ID" ]]; then
-  warn "no messages seen yet."
+  warn "no updates seen yet."
   pause "Send the bot a message, then press Enter to retry."
-  TELEGRAM_CHAT_ID=$(curl -s "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/getUpdates" \
-    | json_get result 0 message chat id) || true
+  TELEGRAM_CHAT_ID=$(read_chat_id) || true
 fi
 need "$TELEGRAM_CHAT_ID" "Telegram chat id"
 write_env TELEGRAM_CHAT_ID "$TELEGRAM_CHAT_ID"
@@ -330,19 +371,31 @@ else
   warn "gh not authenticated — create and push the repo by hand."
 fi
 step "Repo -> Settings -> Pages -> Source: 'Deploy from a branch', branch main, folder /."
-open_url "https://github.com/settings/pages"
+# The branch/folder controls are on the REPO's settings page; /settings/pages is
+# the account-level page and has no such controls.
+REPO_URL=$(gh repo view --json url -q .url 2>/dev/null || true)
+open_url "${REPO_URL:-https://github.com}/settings/pages"
 pause "Enabled Pages? Press Enter."
 ask PAGES_BASE_URL "Paste the Pages URL (https://<user>.github.io/<repo>):"
 need "$PAGES_BASE_URL" "Pages URL"
 write_env PAGES_BASE_URL "$PAGES_BASE_URL"
 
-say "Checking a slide is actually reachable..."
-CODE=$(curl -s -o /dev/null -w '%{http_code}' "${PAGES_BASE_URL%/}/out/2026q4-001-1.png") || true
-if [[ "$CODE" == "200" ]]; then
-  say "200 OK — Meta will be able to fetch the slides."
+# Probe whatever is actually in out/ — hardcoding a quarter would 404 forever the
+# moment that batch is superseded, and report a broken Pages setup on a healthy one.
+PROBE=$(ls out/*.png 2>/dev/null | head -n1 || true)
+if [[ -z "$PROBE" ]]; then
+  warn "out/ is empty — render a quarter before publishing."
 else
-  warn "got HTTP $CODE. Pages can take a few minutes on first deploy."
-  warn "Re-check before the first live post: a 404 here is a SILENT publish failure."
+  say "Checking $PROBE is actually reachable..."
+  CODE=$(curl -s -o /dev/null -w '%{http_code}' "${PAGES_BASE_URL%/}/$PROBE") || true
+  if [[ "$CODE" == "200" ]]; then
+    say "200 OK — Meta will be able to fetch the slides."
+  else
+    warn "got HTTP $CODE. Pages can take a few minutes on first deploy."
+    warn "Re-check before the first live post: a 404 here is a SILENT publish failure,"
+    warn "because Meta fetches these URLs rather than accepting an upload."
+    pause "Press Enter once you've noted that."
+  fi
 fi
 
 # ──────────────────────────────────────────────────────────────────────────
@@ -363,8 +416,11 @@ else
       --image-family=debian-12 \
       --image-project=debian-cloud || warn "create failed — check the gcloud output above"
     say "SSH in with: gcloud compute ssh still-waters-poster --zone=us-central1-a"
-    note "Then: clone the repo, pip install -r requirements.txt, copy .env across,"
-    note "and run poster/bot.py under systemd so it survives a reboot."
+    note "Then: clone the repo, pip install -r requirements.txt, and copy .env across."
+    note "Nothing auto-loads .env, so the service must be told to read it. In a"
+    note "systemd unit that is one line:"
+    note "    EnvironmentFile=/path/to/insta-fb-page/.env"
+    note "Running it by hand instead: set -a; source .env; set +a; python3 poster/bot.py"
   else
     SKIPPED+=("GCP VM creation")
   fi
