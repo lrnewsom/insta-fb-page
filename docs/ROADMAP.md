@@ -10,18 +10,37 @@ The backend review found the state machine has no guarded transitions and no dur
 across restart. Two of these silently lose or duplicate posts, which is the one class of
 failure this design says is unacceptable. **Nothing goes live until these land.**
 
-1. `add_error_handler` — 4 lines, and it makes every other silent failure visible. Do this first.
-2. A guarded `transition(conn, id, from, to)` that all callers route through, checking
-   `rowcount`. Closes double-publish and late-approval-breaks-parity at the root.
-3. `due_at` column + re-arm approved posts on startup. Closes the silent-loss window.
-4. `publishing` / `failed` statuses, and catch `Exception` broadly in `publish_job`. A timeout
-   on `media_publish` probably means Meta *did* publish — never auto-retry that.
-5. `asyncio.to_thread` around `pub.publish` so a slow Meta doesn't stall the bot. One line.
-6. Refuse to start on a freshly-created `queue.db` without `--init`. Turns "lost the disk, whole
-   quarter republishes" into a slipped slot.
+Tracked as tickets in `.scratch/poster-state-machine/issues/`. All six are done.
 
-Also fold in: `sync_content` must skip posts with no rendered slides (a post the renderer
-skipped for bad provenance currently still enters the queue and blocks its card type forever).
+1. ~~`add_error_handler`~~ — `on_error` in `bot.py`, truncated to Telegram's message limit
+   so the alert survives a long traceback. Ticket 01.
+2. ~~A guarded `transition(conn, id, from, to)`~~ — the expected status rides in the UPDATE's
+   WHERE clause, so check and write are one statement. `set_status` is gone; every caller and
+   every test routes through the guard. Closes double-publish and
+   late-approval-breaks-parity at the root. Ticket 02.
+3. ~~`due_at` column + re-arm approved posts on startup~~ — the slot is written by the same
+   statement as the approval, and `rearm` rebuilds the publish jobs as `post_init`. A post
+   already overdue at boot is re-asked, not auto-published. Ticket 03.
+4. ~~`publishing` / `failed` statuses, and catch `Exception` broadly in `publish_job`~~ —
+   every failure is terminal and never retried, because a `media_publish` timeout more likely
+   means Meta published and lost the response than that nothing happened. `rearm` also sweeps
+   posts left mid-publish by a crash. Folds in the old item 5 (`asyncio.to_thread` around
+   `pub.publish`, so a slow Meta doesn't stall the bot). Ticket 04.
+6. ~~Refuse to start on a freshly-created `queue.db` without `--init`~~ — `require_db`, which
+   also treats a 0-byte file as missing. First run on the VM is `bot.py --init`. Ticket 05.
+
+**Phase 0 is complete** — 16 tests in the queue suite, up from 5. What it bought: no
+double-publish, no late approval breaking parity, no post lost to a restart, no silent
+failure, no automatic republish, and no whole-quarter repost after a disk loss.
+
+None of the `bot.py` changes are runtime-verified — `python-telegram-bot` is not installed on
+the laptop, so they are syntax-checked only. The queue logic underneath them is tested; the
+handler wiring is not. Exercise it on the VM, or after `pip install -r requirements.txt`,
+before Phase 3 — approving a post and restarting inside the window is the check that matters.
+
+~~Also fold in: `sync_content` must skip posts with no rendered slides.~~ Already implemented
+at `poster/postqueue.py` — the review's finding had been applied before this roadmap was
+written.
 
 Deferred to after the first real quarter: findings 8–15 (misleading "queue empty" message,
 `INSERT OR IGNORE` discarding caption edits, swallowed `git pull` errors, per-quarter `seq`
